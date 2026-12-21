@@ -163,12 +163,14 @@ class Augmentations(object):
             if isinstance(labels, np.ndarray):
                 labels = np.atleast_3d(labels)
                 labels = _move_channel_axis(labels)
-                for n, lab in enumerate(labels):
-
-                    if not (lab == -1).any():  # convention is to skip labels with a value of -1
-                        labels[n] = fastremap.renumber(lab)[0]
-                    else:
-                        labels[n] = lab
+                # Build a new array rather than assigning into `labels`, which is a view of the
+                # array held by the dataset: writing to it would modify the caller's data, and in
+                # a forked DataLoader worker it would break copy-on-write for the whole array.
+                labels = np.stack([
+                    lab if (lab == -1).any()  # convention is to skip labels with a value of -1
+                    else fastremap.renumber(lab)[0]
+                    for lab in labels
+                ])
 
                 labels = torch.tensor(labels.astype(np.int32), dtype=torch.int32)
             labels = torch.atleast_3d(labels)
