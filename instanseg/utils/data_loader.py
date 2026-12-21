@@ -335,9 +335,17 @@ def get_loaders(train_images_local, train_labels_local, val_images_local, val_la
             test_sampler = WeightedRandomSampler(rel_freq, len(freq))
 
 
+    # The datasets hold every image and label in memory. Forked workers share them copy-on-write,
+    # whereas "forkserver" (the default on Linux from Python 3.14) and "spawn" pickle a full copy
+    # of the dataset into every worker of both loaders.
+    import sys
+    multiprocessing_context = "fork" if (args.num_workers > 0 and sys.platform == "linux") else None
+
     train_loader = DataLoader(train_data, collate_fn=collate_fn, batch_size=args.batch_size, num_workers=args.num_workers,
-                              sampler=train_sampler, persistent_workers=True)
+                              sampler=train_sampler, persistent_workers=True,
+                              multiprocessing_context=multiprocessing_context)
     test_loader = DataLoader(test_data, collate_fn=collate_fn, batch_size=args.batch_size, num_workers=args.num_workers,
-                             sampler=test_sampler, persistent_workers=True)
+                             sampler=test_sampler, persistent_workers=True,
+                             multiprocessing_context=multiprocessing_context)
 
     return train_loader, test_loader
